@@ -117,6 +117,9 @@ fPFD are explained in the [glossary](docs/glossary.md) and on the
   and band-select clock at construction, so no write can carry placeholder
   values (R=1, a band-select clock far above 500 kHz).
 - An invalid `power_up()` frequency leaves CE low.
+- `wait_locked()` no longer blocks for up to 9 minutes on MicroPython when
+  the last write was more than about 9 minutes ago. The microsecond clock
+  wraps, and the old write then looked like one in the future.
 - `examples/registers.py` expected 131.9125 MHz; the output is 132.0375 MHz.
   All examples pass SPI pins as `machine.Pin` objects.
 

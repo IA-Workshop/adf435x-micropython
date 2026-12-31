@@ -334,6 +334,30 @@ class TestLockSettle:
         # 10 cycles of a 10 MHz / 20 = 500 kHz band-select clock = 20 us.
         assert first_read[0] - start >= 20
 
+    @pytest.mark.parametrize("idle_us", [2**29 - 1, 2**29, 2**29 + 1, 2**30 - 1])
+    def test_wait_stays_short_after_a_long_pause(self, synth, monkeypatch, idle_us):
+        """MicroPython's clock wraps, so a long pause can look negative."""
+        import adf435x.synthesizer as synth_mod
+
+        period = 2**30
+        clock = [0]
+        monkeypatch.setattr(synth_mod, "_ticks_us", lambda: clock[0] % period)
+        monkeypatch.setattr(
+            synth_mod,
+            "_ticks_diff",
+            lambda a, b: (a - b + period // 2) % period - period // 2,
+        )
+        monkeypatch.setattr(synth_mod, "_ticks_add", lambda a, b: (a + b) % period)
+        monkeypatch.setattr(
+            synth_mod, "_sleep_us", lambda us: clock.__setitem__(0, clock[0] + us)
+        )
+        monkeypatch.setattr(synth._device, "read_muxout", lambda: 1)
+        synth.power_up(frequency_hz=2_112_600_000)
+        clock[0] += idle_us
+        start = clock[0]
+        assert synth.wait_locked()
+        assert clock[0] - start <= synth.lock_settle_us()
+
 
 _NARROW = re.compile(r"Narrow to \[(\d+), (\d+)\] or \[(\d+), (\d+)\]")
 
