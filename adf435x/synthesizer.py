@@ -219,9 +219,10 @@ class ADF435xSynthesizer:
         """
         if self._last_write_us is not None:
             settle = self.lock_settle_us()
-            remaining = settle - _ticks_diff(_ticks_us(), self._last_write_us)
-            if remaining > 0:
-                _sleep_us(remaining)
+            elapsed = _ticks_diff(_ticks_us(), self._last_write_us)
+            # Negative means the clock wrapped, long after the write.
+            if 0 <= elapsed < settle:
+                _sleep_us(settle - elapsed)
         deadline = _ticks_add(_ticks_us(), timeout_us)
         while _ticks_diff(deadline, _ticks_us()) > 0:
             if self.is_locked():
